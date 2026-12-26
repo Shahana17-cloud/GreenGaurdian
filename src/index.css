@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+:root {
+  --primary: #2E7D32;
+  --primary-light: #4CAF50;
+  --primary-dark: #1B5E20;
+  --accent: #00E676;
+  --danger: #D32F2F;
+  --bg-color: #F4F6F4;
+  --card-bg: #FFFFFF;
+  --text-primary: #212121;
+}
+
+body.theme-emerald {
+  --primary: #00695C;
+  --primary-light: #26A69A;
+  --primary-dark: #004D40;
+}
+
+body.theme-ocean {
+  --primary: #0277BD;
+  --primary-light: #29B6F6;
+  --primary-dark: #01579B;
+}
+
+body.theme-purple {
+  --primary: #6A1B9A;
+  --primary-light: #AB47BC;
+  --primary-dark: #4A148C;
+}
+
+/* Pulsing User Location Marker */
+.user-gps-marker { position: relative; }
+.core-dot {
+  width: 14px; height: 14px;
+  background-color: #1A73E8;
+  border: 3px solid #FFFFFF;
+  border-radius: 50%;
+  position: absolute; top: 2px; left: 2px; z-index: 2;
+}
+.pulse-ring {
+  width: 24px; height: 24px;
+  background-color: rgba(26, 115, 232, 0.35);
+  border-radius: 50%;
+  position: absolute; top: -3px; left: -3px;
+  animation: gpsPulse 1.8s infinite ease-out; z-index: 1;
+}
+@keyframes gpsPulse {
+  0% { transform: scale(0.5); opacity: 1; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  /* Safe area padding utilities for mobile phones with notches */
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+/* Strobe flash keyframes */
+@keyframes strobe-flash {
+  0%, 100% {
+    background-color: #ffffff;
+  }
+  50% {
+    background-color: #ef4444;
+  }
+}
+
+.animate-strobe {
+  animation: strobe-flash 0.15s infinite;
+}
+
+/* Leaflet Container & Markers styling */
+.leaflet-container {
+  font-family: 'Plus Jakarta Sans', sans-serif !important;
+  background: #f1f5f9;
+  width: 100%;
+  height: 100%;
+}
+
+.custom-user-marker,
+.haven-custom-marker,
+.emergency-sos-marker {
+  background: transparent !important;
+  border: none !important;
+}
+
+.leaflet-popup-content-wrapper {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-radius: 16px !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12) !important;
+}
+
+.leaflet-popup-tip {
+  background: #ffffff !important;
+}

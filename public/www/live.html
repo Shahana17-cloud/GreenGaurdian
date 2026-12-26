@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>GreenGuardian - Live Safety Tracking</title>
+  
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  
+  <!-- Firebase Compat Scripts -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    #map-view {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+    .floating-hud {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      z-index: 1000;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 16px;
+      padding: 14px 18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    .hud-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .brand-tag {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #34d399;
+    }
+    .status-pill {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, 0.2);
+      color: #10b981;
+      border: 1px solid #10b981;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 6px #10b981;
+      animation: blink 1.2s infinite;
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    .user-info {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-bottom: 8px;
+    }
+    .hud-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 11px;
+      font-family: monospace;
+    }
+    .metric-val {
+      font-size: 12px;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+    .floating-actions {
+      position: absolute;
+      bottom: 24px;
+      left: 16px;
+      right: 16px;
+      z-index: 1000;
+      display: flex;
+      gap: 10px;
+    }
+    .btn-action {
+      flex: 1;
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      text-decoration: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    }
+    .btn-gmaps {
+      background: #1a73e8;
+      color: #ffffff;
+    }
+    .btn-recenter {
+      background: rgba(30, 41, 59, 0.9);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    /* Pulsing user marker */
+    .user-gps-marker { position: relative; }
+    .core-dot {
+      width: 16px; height: 16px;
+      background-color: #1A73E8;
+      border: 3px solid #FFFFFF;
+      border-radius: 50%;
+      position: absolute; top: 0; left: 0; z-index: 2;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    }
+    .pulse-ring {
+      width: 32px; height: 32px;
+      background-color: rgba(26, 115, 232, 0.4);
+      border-radius: 50%;
+      position: absolute; top: -8px; left: -8px;
+      animation: gpsPulse 1.8s infinite ease-out; z-index: 1;
+    }
+    @keyframes gpsPulse {
+      0% { transform: scale(0.5); opacity: 1; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="map-view"></div>
+
+  <!-- HUD Overlay -->
+  <div class="floating-hud">
+    <div class="hud-header">
+      <div class="brand-tag">
+        <span>🛡️</span>
+        <span>GreenGuardian Live</span>
+      </div>
+      <div id="session-status" class="status-pill">
+        <span class="pulse-dot"></span>
+        <span id="status-text">TRACKING ACTIVE</span>
+      </div>
+    </div>
+    <div id="user-display" class="user-info">
+      Tracking: <strong id="user-name" style="color:#fff;">Shan Roslet</strong>
+    </div>
+    <div class="hud-metrics">
+      <div>
+        <div style="color:#94a3b8;">Accuracy</div>
+        <div id="metric-acc" class="metric-val">±12m</div>
+      </div>
+      <div>
+        <div style="color:#94a3b8;">Speed</div>
+        <div id="metric-speed" class="metric-val">1.4 m/s</div>
+      </div>
+      <div>
+        <div style="color:#94a3b8;">Updated</div>
+        <div id="metric-time" class="metric-val">Just now</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div class="floating-actions">
+    <button id="btn-recenter" class="btn-action btn-recenter">
+      🎯 Recenter
+    </button>
+    <a id="btn-gmaps" href="#" target="_blank" class="btn-action btn-gmaps">
+      📍 Open in Google Maps
+    </a>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    // Extract session parameter
+    const urlParams = new URLSearchParams(window.location.search);
+    const sessionId = urlParams.get('session');
+
+    let map = null;
+    let userMarker = null;
+    let accuracyCircle = null;
+    let pathPolyline = null;
+    const pathCoords = [];
+    let currentCoords = [37.7749, -122.4194];
+
+    function initMap() {
+      // Google Maps Hybrid Tile Layer
+      const googleHybrid = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+        subdomains: ['0', '1', '2', '3'],
+        maxZoom: 20,
+        attribution: '&copy; Google Maps'
+      });
+
+      // OpenStreetMap fallback
+      const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19
+      });
+
+      map = L.map('map-view', {
+        center: currentCoords,
+        zoom: 17,
+        layers: [googleHybrid, osm],
+        zoomControl: false
+      });
+
+      const userIcon = L.divIcon({
+        className: 'user-gps-marker',
+        html: '<div class="core-dot"></div><div class="pulse-ring"></div>',
+        iconSize: [16, 16],
+        iconAnchor: [8, 8]
+      });
+
+      userMarker = L.marker(currentCoords, { icon: userIcon }).addTo(map);
+      accuracyCircle = L.circle(currentCoords, {
+        radius: 15,
+        color: '#1a73e8',
+        fillColor: '#1a73e8',
+        fillOpacity: 0.15,
+        weight: 1
+      }).addTo(map);
+
+      pathPolyline = L.polyline([], {
+        color: '#00E676',
+        weight: 4,
+        opacity: 0.85,
+        dashArray: '4, 8'
+      }).addTo(map);
+
+      document.getElementById('btn-recenter').addEventListener('click', () => {
+        if (map && currentCoords) {
+          map.setView(currentCoords, 17);
+        }
+      });
+    }
+
+    function updateLiveLocationData(data) {
+      if (!data) return;
+
+      const lat = Number(data.latitude);
+      const lng = Number(data.longitude);
+      if (isNaN(lat) || isNaN(lng)) return;
+
+      currentCoords = [lat, lng];
+      pathCoords.push(currentCoords);
+
+      if (userMarker) userMarker.setLatLng(currentCoords);
+      if (accuracyCircle) {
+        accuracyCircle.setLatLng(currentCoords);
+        if (data.accuracy) accuracyCircle.setRadius(data.accuracy);
+      }
+      if (pathPolyline) pathPolyline.setLatLngs(pathCoords);
+
+      // UI HUD Updates
+      if (data.userName) document.getElementById('user-name').innerText = data.userName;
+      if (data.accuracy) document.getElementById('metric-acc').innerText = `±${Math.round(data.accuracy)}m`;
+      if (data.speed !== undefined && data.speed !== null) {
+        document.getElementById('metric-speed').innerText = `${Number(data.speed).toFixed(1)} m/s`;
+      }
+      const timeStr = data.updatedAt ? new Date(data.updatedAt).toLocaleTimeString() : new Date().toLocaleTimeString();
+      document.getElementById('metric-time').innerText = timeStr;
+
+      // Google Maps Direct Link
+      const gmapsLink = `https://www.google.com/maps?q=${lat},${lng}`;
+      document.getElementById('btn-gmaps').href = gmapsLink;
+
+      if (pathCoords.length === 1 && map) {
+        map.setView(currentCoords, 17);
+      }
+    }
+
+    // Initialize Map on Load
+    initMap();
+
+    // Firebase Listener
+    let firebaseInitialized = false;
+    try {
+      const savedConfig = localStorage.getItem('greenguardian_firebase_config');
+      if (savedConfig) {
+        const config = JSON.parse(savedConfig);
+        firebase.initializeApp(config);
+        const db = firebase.database();
+        if (sessionId) {
+          db.ref(`liveLocations/${sessionId}`).on('value', snapshot => {
+            const data = snapshot.val();
+            if (data) {
+              updateLiveLocationData(data);
+              firebaseInitialized = true;
+            }
+          });
+        }
+      }
+    } catch (e) {
+      console.warn('Live Firebase connection error, relying on local sync:', e);
+    }
+
+    // BroadcastChannel & Local Storage fallback for local testing & preview
+    try {
+      const channel = new BroadcastChannel('greenguardian_channel');
+      channel.onmessage = (event) => {
+        if (event.data && event.data.type === 'LIVE_LOCATION_UPDATE') {
+          const session = event.data.payload;
+          if (!sessionId || session.sessionId === sessionId) {
+            updateLiveLocationData(session);
+          }
+        }
+      };
+    } catch (err) {
+      console.warn('BroadcastChannel not supported');
+    }
+
+    // Check localStorage fallback
+    try {
+      const rawLocations = localStorage.getItem('greenguardian_locations_db');
+      if (rawLocations) {
+        const locs = JSON.parse(rawLocations);
+        if (sessionId && locs[sessionId]) {
+          updateLiveLocationData(locs[sessionId]);
+        } else {
+          const keys = Object.keys(locs);
+          if (keys.length > 0) updateLiveLocationData(locs[keys[keys.length - 1]]);
+        }
+      }
+    } catch (e) {}
+  </script>
+</body>
+</html>

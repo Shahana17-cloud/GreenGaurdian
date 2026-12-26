@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#16a34a" />
+      <stop offset="100%" stop-color="#14532d" />
+    </linearGradient>
+    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#ecfdf5" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#052e16" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <!-- Background rounded squircle with safe-zone margin -->
+  <rect width="512" height="512" rx="128" fill="url(#bgGrad)" />
+
+  <!-- Shield Shape inside safe zone -->
+  <g filter="url(#dropShadow)">
+    <path d="M256 80 C320 80 390 100 410 130 C410 270 340 370 256 420 C172 370 102 270 102 130 C122 100 192 80 256 80 Z"
+          fill="url(#shieldGrad)" />
+  </g>
+
+  <!-- Inner Guardian Motif: Leaf + Safe Location Pin -->
+  <!-- Emerald Center Shield Fill -->
+  <path d="M256 112 C306 112 360 128 376 152 C376 260 322 342 256 384 C190 342 136 260 136 152 C152 128 206 112 256 112 Z"
+        fill="#15803d" />
+
+  <!-- Stylized Green Leaf & Safety Heart -->
+  <path d="M256 160 C290 190 330 230 310 280 C294 320 256 330 256 330 C256 330 218 320 202 280 C182 230 222 190 256 160 Z"
+        fill="#ffffff" />
+  <path d="M256 175 L256 320 M256 240 C270 230 285 235 295 245 M256 265 C240 255 225 260 215 270"
+        stroke="#15803d" stroke-width="8" stroke-linecap="round" fill="none" />
+
+  <!-- Location Pulse Ring -->
+  <circle cx="256" cy="205" r="14" fill="#15803d" />
+  <circle cx="256" cy="205" r="6" fill="#ffffff" />
+</svg>

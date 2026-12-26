@@ -1,0 +1,19 @@
+{
+  "appId": "com.greenguardian.app",
+  "appName": "GreenGuardian",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "plugins": {
+    "Geolocation": {
+      "permissions": ["location", "coarseLocation"]
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_icon_config_sample",
+      "iconColor": "#2E7D32"
+    }
+  }
+}

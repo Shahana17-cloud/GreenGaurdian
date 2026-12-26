@@ -1,0 +1,10 @@
+{
+  "name": "GreenGuardian",
+  "description": "Cross-platform web and mobile personal safety application with live location tracking, emergency SOS, safe route navigation, and PWA installation.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

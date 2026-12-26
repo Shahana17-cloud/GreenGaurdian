@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>GreenGuardian - Android Safety & Mobility</title>
+  
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  
+  <!-- App Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Firebase Compat SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+</head>
+<body>
+
+  <div id="app-viewport">
+    
+    <!-- Top App Bar -->
+    <header class="app-header">
+      <div class="brand-row">
+        <div class="brand-icon">🛡️</div>
+        <div class="brand-text">
+          <h1>GreenGuardian</h1>
+          <span id="header-user-status">Protected &bull; Hardware GPS</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div class="badge-gps-status" id="gps-status-badge">
+          <span class="pulse-dot"></span>
+          <span id="gps-status-text">GPS LOCK</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- GPS Telemetry Ribbon (HUD) -->
+    <div class="telemetry-strip">
+      <div class="telemetry-item">
+        <span class="label">LAT:</span>
+        <span id="gps-lat" class="val">--</span>
+      </div>
+      <div class="telemetry-item">
+        <span class="label">LNG:</span>
+        <span id="gps-lng" class="val">--</span>
+      </div>
+      <div class="telemetry-item">
+        <span class="label">ACC:</span>
+        <span class="val">±<span id="gps-acc">--</span>m</span>
+      </div>
+      <div class="telemetry-item">
+        <span class="label">FIX:</span>
+        <span id="gps-time" class="val">Searching...</span>
+      </div>
+    </div>
+
+    <!-- Main Views Container -->
+    <main class="app-content">
+
+      <!-- ===================================================================
+           TAB 1: HOME & GOOGLE MAPS VIEW
+           =================================================================== -->
+      <section id="view-map" class="tab-view active">
+        <!-- Google Layer Switcher -->
+        <div class="map-layer-selector">
+          <button id="layer-hybrid-btn" class="layer-btn active" onclick="switchMapLayer('hybrid')">Hybrid</button>
+          <button id="layer-streets-btn" class="layer-btn" onclick="switchMapLayer('streets')">Streets</button>
+          <button id="layer-satellite-btn" class="layer-btn" onclick="switchMapLayer('satellite')">Satellite</button>
+        </div>
+
+        <!-- Floating Map Action Buttons -->
+        <div class="map-floating-controls">
+          <button id="btn-recenter-map" class="map-control-btn" title="Recenter GPS" onclick="recenterMap()">
+            🎯
+          </button>
+          <button id="btn-open-gmaps" class="map-control-btn" title="Open in Google Maps App" onclick="openInGoogleMaps()">
+            📍
+          </button>
+        </div>
+
+        <!-- Leaflet Map Container -->
+        <div id="map-container"></div>
+
+        <!-- Prominent Pulsing Red SOS Button -->
+        <div class="sos-container">
+          <button id="btn-sos-trigger" class="sos-pulse-btn" onclick="triggerSOS()">
+            SOS
+          </button>
+          <span class="sos-label">PULL / TAP FOR EMERGENCY</span>
+        </div>
+      </section>
+
+
+      <!-- ===================================================================
+           TAB 2: LIVE LOCATION SHARING
+           =================================================================== -->
+      <section id="view-share" class="tab-view">
+        <div class="view-padding">
+          
+          <div class="card">
+            <h2 class="card-title">📡 Real-Time Live Location Stream</h2>
+            <p class="card-desc">
+              Continuously transmits your changing hardware GPS coordinates to Firebase Realtime Database. Anyone with the live link can follow your movement on a live Google Maps tracker.
+            </p>
+
+            <div style="margin-bottom: 16px;">
+              <button id="btn-toggle-tracking" class="btn btn-primary btn-block" onclick="toggleLiveTracking()">
+                🚀 Start Live Location Stream
+              </button>
+            </div>
+
+            <!-- Active Stream Details -->
+            <div id="tracking-active-panel" style="display:none; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:14px; padding:14px; margin-bottom:14px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span style="font-weight:700; color:#166534; font-size:13px;">SESSION ACTIVE:</span>
+                <span id="active-session-id" style="font-family:monospace; font-weight:bold; color:#15803d; font-size:12px;">--</span>
+              </div>
+              
+              <label class="form-label">Tracking URL for Family & Guardians:</label>
+              <div style="display:flex; gap:8px; margin-bottom:12px;">
+                <input id="input-tracking-url" type="text" class="form-input" readonly style="font-size:12px; font-family:monospace;">
+                <button class="btn btn-outline" onclick="copyTrackingUrl()">📋 Copy</button>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <button class="btn btn-outline" style="font-size:11px;" onclick="shareTrackingSms()">
+                  💬 Send via SMS
+                </button>
+                <button class="btn btn-outline" style="font-size:11px;" onclick="shareTrackingWhatsApp()">
+                  🟢 Send via WhatsApp
+                </button>
+              </div>
+            </div>
+
+            <div style="border-top:1px solid #e2e8f0; padding-top:12px;">
+              <h3 style="font-size:13px; font-weight:700; margin-bottom:6px;">Safety Features Active</h3>
+              <ul style="font-size:12px; color:#64748b; line-height:1.6; padding-left:18px;">
+                <li>Exact Google Maps pin drops (<code>maps.google.com/?q=...</code>)</li>
+                <li>Zero-login viewer for emergency contacts via <code>live.html</code></li>
+                <li>Instant updates every 4-8 seconds over Firebase RTDB</li>
+              </ul>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+
+      <!-- ===================================================================
+           TAB 3: EMERGENCY CONTACTS
+           =================================================================== -->
+      <section id="view-contacts" class="tab-view">
+        <div class="view-padding">
+          
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <h2 class="card-title" style="margin:0;">🚨 Emergency Contacts</h2>
+              <button class="btn btn-primary" style="padding:6px 12px; font-size:12px;" onclick="openAddContactModal()">
+                + Add Contact
+              </button>
+            </div>
+            <p class="card-desc">
+              When SOS is pressed, your Primary Contact will automatically receive an emergency location SMS and an immediate phone call.
+            </p>
+
+            <div id="contacts-list">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+
+      <!-- ===================================================================
+           TAB 4: USER PROFILE & THEME SWITCHER
+           =================================================================== -->
+      <section id="view-profile" class="tab-view">
+        <div class="view-padding">
+          
+          <!-- Profile Card -->
+          <div class="card">
+            <h2 class="card-title">👤 Guardian Profile</h2>
+            
+            <div style="display:flex; align-items:center; gap:16px; margin-bottom:16px;">
+              <div id="current-avatar-container" style="width:64px; height:64px; border-radius:18px; border:2px solid var(--primary); overflow:hidden; background:#f8fafc; display:flex; align-items:center; justify-content:center;">
+                <img id="current-avatar-img" src="" alt="Avatar" style="width:100%; height:100%; object-fit:cover;">
+              </div>
+              <div>
+                <h3 id="profile-display-name" style="font-size:16px; font-weight:800;">Shan Roslet</h3>
+                <span id="profile-display-phone" style="font-size:13px; color:var(--text-secondary); font-family:monospace;">+1 (555) 901-2244</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Choose Predefined SVG Avatar</label>
+              <div class="avatar-grid" id="predefined-avatars-grid">
+                <!-- SVG Avatars populated by JS -->
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Full Name</label>
+              <input id="input-profile-name" type="text" class="form-input" placeholder="Your Full Name">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Phone Number (with Country Code)</label>
+              <input id="input-profile-phone" type="tel" class="form-input" placeholder="+1 (555) 000-0000">
+            </div>
+
+            <button class="btn btn-primary btn-block" onclick="saveProfileChanges()">
+              💾 Save Profile Data
+            </button>
+          </div>
+
+          <!-- Color Theme Switcher -->
+          <div class="card">
+            <h2 class="card-title">🎨 Dynamic App Theme</h2>
+            <p class="card-desc">
+              Choose your preferred high-visibility mobile color palette. Stored in <code>localStorage</code> across sessions.
+            </p>
+
+            <div class="themes-grid">
+              <div class="theme-card active" id="theme-btn-default" onclick="changeAppTheme('default')">
+                <div class="theme-color-badge" style="background:#2E7D32;"></div>
+                <div>
+                  <div style="font-size:12px; font-weight:700;">Green Guardian</div>
+                  <div style="font-size:10px; color:#757575;">Default Eco</div>
+                </div>
+              </div>
+
+              <div class="theme-card" id="theme-btn-emerald" onclick="changeAppTheme('emerald')">
+                <div class="theme-color-badge" style="background:#00695C;"></div>
+                <div>
+                  <div style="font-size:12px; font-weight:700;">Dark Emerald</div>
+                  <div style="font-size:10px; color:#757575;">Deep Forest</div>
+                </div>
+              </div>
+
+              <div class="theme-card" id="theme-btn-ocean" onclick="changeAppTheme('ocean')">
+                <div class="theme-color-badge" style="background:#0277BD;"></div>
+                <div>
+                  <div style="font-size:12px; font-weight:700;">Ocean Blue</div>
+                  <div style="font-size:10px; color:#757575;">High Contrast</div>
+                </div>
+              </div>
+
+              <div class="theme-card" id="theme-btn-purple" onclick="changeAppTheme('purple')">
+                <div class="theme-color-badge" style="background:#6A1B9A;"></div>
+                <div>
+                  <div style="font-size:12px; font-weight:700;">Violet Safe</div>
+                  <div style="font-size:10px; color:#757575;">Night Glow</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Logout Button -->
+          <div style="margin-top:12px;">
+            <button class="btn btn-outline btn-block" style="color:#d32f2f; border-color:#fca5a5;" onclick="handleLogout()">
+              🚪 Log Out from GreenGuardian
+            </button>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" id="nav-map" onclick="switchTab('map')">
+        <span class="nav-icon">🗺️</span>
+        <span class="nav-label">Home Map</span>
+      </button>
+      <button class="nav-item" id="nav-share" onclick="switchTab('share')">
+        <span class="nav-icon">📡</span>
+        <span class="nav-label">Live Share</span>
+      </button>
+      <button class="nav-item" id="nav-contacts" onclick="switchTab('contacts')">
+        <span class="nav-icon">👥</span>
+        <span class="nav-label">Contacts</span>
+      </button>
+      <button class="nav-item" id="nav-profile" onclick="switchTab('profile')">
+        <span class="nav-icon">⚙️</span>
+        <span class="nav-label">Profile</span>
+      </button>
+    </nav>
+
+  </div>
+
+
+  <!-- =====================================================================
+       AUTH MODAL SCREEN (Shown only when logged out)
+       ===================================================================== -->
+  <div id="auth-container">
+    <div class="auth-box">
+      <div class="auth-brand">
+        <div class="logo">🛡️</div>
+        <h2 style="font-size:20px; font-weight:800; color:var(--primary-dark);">GreenGuardian</h2>
+        <p style="font-size:12px; color:#64748b;">Hybrid Android Safety & Mobility</p>
+      </div>
+
+      <div class="auth-tabs">
+        <button id="auth-tab-login" class="auth-tab-btn active" onclick="switchAuthMode('login')">Log In</button>
+        <button id="auth-tab-signup" class="auth-tab-btn" onclick="switchAuthMode('signup')">Sign Up</button>
+      </div>
+
+      <form id="auth-form" onsubmit="handleAuthSubmit(event)">
+        <div class="form-group" id="signup-name-group" style="display:none;">
+          <label class="form-label">Full Name</label>
+          <input id="auth-fullname" type="text" class="form-input" placeholder="Your Name">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input id="auth-email" type="email" class="form-input" required placeholder="name@example.com">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input id="auth-password" type="password" class="form-input" required placeholder="Minimum 6 characters">
+        </div>
+
+        <button type="submit" id="auth-submit-btn" class="btn btn-primary btn-block" style="margin-top:10px;">
+          Log In
+        </button>
+      </form>
+
+      <div style="margin-top:16px; border-top:1px solid #e2e8f0; padding-top:14px; text-align:center;">
+        <button type="button" class="btn btn-outline btn-block" style="font-size:12px;" onclick="quickDemoLogin()">
+          ⚡ Quick Demo Login (Instant Access)
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Add Contact Modal Dialog -->
+  <dialog id="modal-add-contact" style="margin:auto; border:none; border-radius:20px; padding:20px; width:90%; max-width:400px; box-shadow:0 10px 30px rgba(0,0,0,0.3);">
+    <h3 style="font-size:16px; font-weight:800; margin-bottom:12px;">Add Emergency Contact</h3>
+    <form onsubmit="handleAddContactSubmit(event)">
+      <div class="form-group">
+        <label class="form-label">Name</label>
+        <input id="new-contact-name" type="text" class="form-input" required placeholder="Sarah Chen">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Phone Number</label>
+        <input id="new-contact-phone" type="tel" class="form-input" required placeholder="+1 (555) 234-5678">
+      </div>
+      <div class="form-group">
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; cursor:pointer;">
+          <input id="new-contact-primary" type="checkbox">
+          <span>Set as Primary Contact (Direct SOS calls this contact)</span>
+        </label>
+      </div>
+      <div style="display:flex; gap:10px; margin-top:16px;">
+        <button type="button" class="btn btn-outline" style="flex:1;" onclick="document.getElementById('modal-add-contact').close()">Cancel</button>
+        <button type="submit" class="btn btn-primary" style="flex:1;">Save Contact</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Main Application Logic -->
+  <script src="app.js"></script>
+
+</body>
+</html>
